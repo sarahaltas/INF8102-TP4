@@ -1,0 +1,980 @@
+{
+    "AWSTemplateFormatVersion": "2010-09-09",
+    "Description": "INF8102 TP4 - VPC avec Flow Logs, 4 EC2 et alarmes CloudWatch",
+    "Parameters": {
+        "VpcCIDR": {
+            "Description": "CIDR du VPC",
+            "Type": "String",
+            "Default": "10.0.0.0/16"
+        },
+        "PublicSubnet1CIDR": {
+            "Description": "Sous-reseau public AZ1",
+            "Type": "String",
+            "Default": "10.0.0.0/24"
+        },
+        "PublicSubnet2CIDR": {
+            "Description": "Sous-reseau public AZ2",
+            "Type": "String",
+            "Default": "10.0.16.0/24"
+        },
+        "PrivateSubnet1CIDR": {
+            "Description": "Sous-reseau prive AZ1",
+            "Type": "String",
+            "Default": "10.0.128.0/24"
+        },
+        "PrivateSubnet2CIDR": {
+            "Description": "Sous-reseau prive AZ2",
+            "Type": "String",
+            "Default": "10.0.144.0/24"
+        },
+        "LatestAmiId": {
+            "Description": "Derniere AMI Amazon Linux 2023 x86_64",
+            "Type": "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>",
+            "Default": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+        }
+    },
+    "Resources": {
+        "VPC": {
+            "Type": "AWS::EC2::VPC",
+            "Properties": {
+                "CidrBlock": {
+                    "Ref": "VpcCIDR"
+                },
+                "EnableDnsSupport": true,
+                "EnableDnsHostnames": true,
+                "Tags": [
+                    {
+                        "Key": "Name",
+                        "Value": "polystudent-tp4-vpc"
+                    },
+                    {
+                        "Key": "Project",
+                        "Value": "INF8102-TP4"
+                    },
+                    {
+                        "Key": "Matricules",
+                        "Value": "1562949-2560285"
+                    }
+                ]
+            }
+        },
+        "PublicSubnet1": {
+            "Type": "AWS::EC2::Subnet",
+            "Properties": {
+                "VpcId": {
+                    "Ref": "VPC"
+                },
+                "AvailabilityZone": {
+                    "Fn::Select": [
+                        0,
+                        {
+                            "Fn::GetAZs": ""
+                        }
+                    ]
+                },
+                "CidrBlock": {
+                    "Ref": "PublicSubnet1CIDR"
+                },
+                "MapPublicIpOnLaunch": true,
+                "Tags": [
+                    {
+                        "Key": "Name",
+                        "Value": "polystudent-tp4-public-subnet1"
+                    }
+                ]
+            }
+        },
+        "PublicSubnet2": {
+            "Type": "AWS::EC2::Subnet",
+            "Properties": {
+                "VpcId": {
+                    "Ref": "VPC"
+                },
+                "AvailabilityZone": {
+                    "Fn::Select": [
+                        1,
+                        {
+                            "Fn::GetAZs": ""
+                        }
+                    ]
+                },
+                "CidrBlock": {
+                    "Ref": "PublicSubnet2CIDR"
+                },
+                "MapPublicIpOnLaunch": true,
+                "Tags": [
+                    {
+                        "Key": "Name",
+                        "Value": "polystudent-tp4-public-subnet2"
+                    }
+                ]
+            }
+        },
+        "PrivateSubnet1": {
+            "Type": "AWS::EC2::Subnet",
+            "Properties": {
+                "VpcId": {
+                    "Ref": "VPC"
+                },
+                "AvailabilityZone": {
+                    "Fn::Select": [
+                        0,
+                        {
+                            "Fn::GetAZs": ""
+                        }
+                    ]
+                },
+                "CidrBlock": {
+                    "Ref": "PrivateSubnet1CIDR"
+                },
+                "MapPublicIpOnLaunch": false,
+                "Tags": [
+                    {
+                        "Key": "Name",
+                        "Value": "polystudent-tp4-private-subnet1"
+                    }
+                ]
+            }
+        },
+        "PrivateSubnet2": {
+            "Type": "AWS::EC2::Subnet",
+            "Properties": {
+                "VpcId": {
+                    "Ref": "VPC"
+                },
+                "AvailabilityZone": {
+                    "Fn::Select": [
+                        1,
+                        {
+                            "Fn::GetAZs": ""
+                        }
+                    ]
+                },
+                "CidrBlock": {
+                    "Ref": "PrivateSubnet2CIDR"
+                },
+                "MapPublicIpOnLaunch": false,
+                "Tags": [
+                    {
+                        "Key": "Name",
+                        "Value": "polystudent-tp4-private-subnet2"
+                    }
+                ]
+            }
+        },
+        "InternetGateway": {
+            "Type": "AWS::EC2::InternetGateway",
+            "Properties": {
+                "Tags": [
+                    {
+                        "Key": "Name",
+                        "Value": "polystudent-tp4-igw"
+                    }
+                ]
+            }
+        },
+        "InternetGatewayAttachment": {
+            "Type": "AWS::EC2::VPCGatewayAttachment",
+            "Properties": {
+                "InternetGatewayId": {
+                    "Ref": "InternetGateway"
+                },
+                "VpcId": {
+                    "Ref": "VPC"
+                }
+            }
+        },
+        "NatGateway1EIP": {
+            "Type": "AWS::EC2::EIP",
+            "DependsOn": "InternetGatewayAttachment",
+            "Properties": {
+                "Domain": "vpc",
+                "Tags": [
+                    {
+                        "Key": "Name",
+                        "Value": "polystudent-tp4-nat-eip1"
+                    }
+                ]
+            }
+        },
+        "NatGateway2EIP": {
+            "Type": "AWS::EC2::EIP",
+            "DependsOn": "InternetGatewayAttachment",
+            "Properties": {
+                "Domain": "vpc",
+                "Tags": [
+                    {
+                        "Key": "Name",
+                        "Value": "polystudent-tp4-nat-eip2"
+                    }
+                ]
+            }
+        },
+        "NatGateway1": {
+            "Type": "AWS::EC2::NatGateway",
+            "Properties": {
+                "AllocationId": {
+                    "Fn::GetAtt": [
+                        "NatGateway1EIP",
+                        "AllocationId"
+                    ]
+                },
+                "SubnetId": {
+                    "Ref": "PublicSubnet1"
+                },
+                "Tags": [
+                    {
+                        "Key": "Name",
+                        "Value": "polystudent-tp4-nat1"
+                    }
+                ]
+            }
+        },
+        "NatGateway2": {
+            "Type": "AWS::EC2::NatGateway",
+            "Properties": {
+                "AllocationId": {
+                    "Fn::GetAtt": [
+                        "NatGateway2EIP",
+                        "AllocationId"
+                    ]
+                },
+                "SubnetId": {
+                    "Ref": "PublicSubnet2"
+                },
+                "Tags": [
+                    {
+                        "Key": "Name",
+                        "Value": "polystudent-tp4-nat2"
+                    }
+                ]
+            }
+        },
+        "PublicRouteTable": {
+            "Type": "AWS::EC2::RouteTable",
+            "Properties": {
+                "VpcId": {
+                    "Ref": "VPC"
+                },
+                "Tags": [
+                    {
+                        "Key": "Name",
+                        "Value": "polystudent-tp4-public-rt"
+                    }
+                ]
+            }
+        },
+        "DefaultPublicRoute": {
+            "Type": "AWS::EC2::Route",
+            "DependsOn": "InternetGatewayAttachment",
+            "Properties": {
+                "RouteTableId": {
+                    "Ref": "PublicRouteTable"
+                },
+                "DestinationCidrBlock": "0.0.0.0/0",
+                "GatewayId": {
+                    "Ref": "InternetGateway"
+                }
+            }
+        },
+        "PublicSubnet1RouteTableAssociation": {
+            "Type": "AWS::EC2::SubnetRouteTableAssociation",
+            "Properties": {
+                "RouteTableId": {
+                    "Ref": "PublicRouteTable"
+                },
+                "SubnetId": {
+                    "Ref": "PublicSubnet1"
+                }
+            }
+        },
+        "PublicSubnet2RouteTableAssociation": {
+            "Type": "AWS::EC2::SubnetRouteTableAssociation",
+            "Properties": {
+                "RouteTableId": {
+                    "Ref": "PublicRouteTable"
+                },
+                "SubnetId": {
+                    "Ref": "PublicSubnet2"
+                }
+            }
+        },
+        "PrivateRouteTable1": {
+            "Type": "AWS::EC2::RouteTable",
+            "Properties": {
+                "VpcId": {
+                    "Ref": "VPC"
+                },
+                "Tags": [
+                    {
+                        "Key": "Name",
+                        "Value": "polystudent-tp4-private-rt1"
+                    }
+                ]
+            }
+        },
+        "DefaultPrivateRoute1": {
+            "Type": "AWS::EC2::Route",
+            "Properties": {
+                "RouteTableId": {
+                    "Ref": "PrivateRouteTable1"
+                },
+                "DestinationCidrBlock": "0.0.0.0/0",
+                "NatGatewayId": {
+                    "Ref": "NatGateway1"
+                }
+            }
+        },
+        "PrivateSubnet1RouteTableAssociation": {
+            "Type": "AWS::EC2::SubnetRouteTableAssociation",
+            "Properties": {
+                "RouteTableId": {
+                    "Ref": "PrivateRouteTable1"
+                },
+                "SubnetId": {
+                    "Ref": "PrivateSubnet1"
+                }
+            }
+        },
+        "PrivateRouteTable2": {
+            "Type": "AWS::EC2::RouteTable",
+            "Properties": {
+                "VpcId": {
+                    "Ref": "VPC"
+                },
+                "Tags": [
+                    {
+                        "Key": "Name",
+                        "Value": "polystudent-tp4-private-rt2"
+                    }
+                ]
+            }
+        },
+        "DefaultPrivateRoute2": {
+            "Type": "AWS::EC2::Route",
+            "Properties": {
+                "RouteTableId": {
+                    "Ref": "PrivateRouteTable2"
+                },
+                "DestinationCidrBlock": "0.0.0.0/0",
+                "NatGatewayId": {
+                    "Ref": "NatGateway2"
+                }
+            }
+        },
+        "PrivateSubnet2RouteTableAssociation": {
+            "Type": "AWS::EC2::SubnetRouteTableAssociation",
+            "Properties": {
+                "RouteTableId": {
+                    "Ref": "PrivateRouteTable2"
+                },
+                "SubnetId": {
+                    "Ref": "PrivateSubnet2"
+                }
+            }
+        },
+        "IngressSecurityGroup": {
+            "Type": "AWS::EC2::SecurityGroup",
+            "Properties": {
+                "GroupName": "polystudent-tp4-sg",
+                "GroupDescription": "Security Group INF8102 TP4 - SSH, HTTP, HTTPS, DNS, bases de donnees et services",
+                "VpcId": {
+                    "Ref": "VPC"
+                },
+                "SecurityGroupIngress": [
+                    {
+                        "IpProtocol": "tcp",
+                        "FromPort": 22,
+                        "ToPort": 22,
+                        "CidrIp": "0.0.0.0/0",
+                        "Description": "SSH"
+                    },
+                    {
+                        "IpProtocol": "tcp",
+                        "FromPort": 80,
+                        "ToPort": 80,
+                        "CidrIp": "0.0.0.0/0",
+                        "Description": "HTTP"
+                    },
+                    {
+                        "IpProtocol": "tcp",
+                        "FromPort": 443,
+                        "ToPort": 443,
+                        "CidrIp": "0.0.0.0/0",
+                        "Description": "HTTPS"
+                    },
+                    {
+                        "IpProtocol": "tcp",
+                        "FromPort": 53,
+                        "ToPort": 53,
+                        "CidrIp": "10.0.0.0/16",
+                        "Description": "DNS TCP"
+                    },
+                    {
+                        "IpProtocol": "udp",
+                        "FromPort": 53,
+                        "ToPort": 53,
+                        "CidrIp": "10.0.0.0/16",
+                        "Description": "DNS UDP"
+                    },
+                    {
+                        "IpProtocol": "tcp",
+                        "FromPort": 1433,
+                        "ToPort": 1433,
+                        "CidrIp": "10.0.0.0/16",
+                        "Description": "MSSQL"
+                    },
+                    {
+                        "IpProtocol": "tcp",
+                        "FromPort": 5432,
+                        "ToPort": 5432,
+                        "CidrIp": "10.0.0.0/16",
+                        "Description": "PostgreSQL"
+                    },
+                    {
+                        "IpProtocol": "tcp",
+                        "FromPort": 3306,
+                        "ToPort": 3306,
+                        "CidrIp": "10.0.0.0/16",
+                        "Description": "MySQL"
+                    },
+                    {
+                        "IpProtocol": "tcp",
+                        "FromPort": 3389,
+                        "ToPort": 3389,
+                        "CidrIp": "10.0.0.0/16",
+                        "Description": "RDP"
+                    },
+                    {
+                        "IpProtocol": "udp",
+                        "FromPort": 1514,
+                        "ToPort": 1514,
+                        "CidrIp": "10.0.0.0/16",
+                        "Description": "OSSEC"
+                    },
+                    {
+                        "IpProtocol": "tcp",
+                        "FromPort": 9200,
+                        "ToPort": 9300,
+                        "CidrIp": "10.0.0.0/16",
+                        "Description": "Elasticsearch"
+                    }
+                ],
+                "Tags": [
+                    {
+                        "Key": "Name",
+                        "Value": "polystudent-tp4-sg"
+                    },
+                    {
+                        "Key": "Project",
+                        "Value": "INF8102-TP4"
+                    },
+                    {
+                        "Key": "Matricules",
+                        "Value": "1562949-2560285"
+                    }
+                ]
+            }
+        },
+        "FlowLogsBucketPolicy": {
+            "Type": "AWS::S3::BucketPolicy",
+            "Properties": {
+                "Bucket": "polystudents3-tp4-1562949-2560285",
+                "PolicyDocument": {
+                    "Version": "2012-10-17",
+                    "Statement": [
+                        {
+                            "Sid": "AWSLogDeliveryAclCheck",
+                            "Effect": "Allow",
+                            "Principal": {
+                                "Service": "delivery.logs.amazonaws.com"
+                            },
+                            "Action": [
+                                "s3:GetBucketAcl",
+                                "s3:ListBucket"
+                            ],
+                            "Resource": "arn:aws:s3:::polystudents3-tp4-1562949-2560285",
+                            "Condition": {
+                                "StringEquals": {
+                                    "aws:SourceAccount": "194393335091"
+                                },
+                                "ArnLike": {
+                                    "aws:SourceArn": "arn:aws:logs:us-east-1:194393335091:*"
+                                }
+                            }
+                        },
+                        {
+                            "Sid": "AWSLogDeliveryWrite",
+                            "Effect": "Allow",
+                            "Principal": {
+                                "Service": "delivery.logs.amazonaws.com"
+                            },
+                            "Action": "s3:PutObject",
+                            "Resource": "arn:aws:s3:::polystudents3-tp4-1562949-2560285/AWSLogs/194393335091/*",
+                            "Condition": {
+                                "StringEquals": {
+                                    "s3:x-amz-acl": "bucket-owner-full-control",
+                                    "aws:SourceAccount": "194393335091"
+                                },
+                                "ArnLike": {
+                                    "aws:SourceArn": "arn:aws:logs:us-east-1:194393335091:*"
+                                }
+                            }
+                        }
+                    ]
+                }
+            }
+        },
+        "VPCFlowLog": {
+            "Type": "AWS::EC2::FlowLog",
+            "DependsOn": "FlowLogsBucketPolicy",
+            "Properties": {
+                "ResourceId": {
+                    "Ref": "VPC"
+                },
+                "ResourceType": "VPC",
+                "TrafficType": "REJECT",
+                "LogDestinationType": "s3",
+                "LogDestination": "arn:aws:s3:::polystudents3-tp4-1562949-2560285",
+                "MaxAggregationInterval": 60
+            }
+        },
+        "PublicEC2AZ1": {
+            "Type": "AWS::EC2::Instance",
+            "Properties": {
+                "ImageId": {
+                    "Ref": "LatestAmiId"
+                },
+                "InstanceType": "t3.micro",
+                "SubnetId": {
+                    "Ref": "PublicSubnet1"
+                },
+                "SecurityGroupIds": [
+                    {
+                        "Ref": "IngressSecurityGroup"
+                    }
+                ],
+                "KeyName": "INF8102-PreLab-EC2",
+                "IamInstanceProfile": "LabInstanceProfile",
+                "MetadataOptions": {
+                    "HttpTokens": "required",
+                    "HttpEndpoint": "enabled"
+                },
+                "BlockDeviceMappings": [
+                    {
+                        "DeviceName": "/dev/xvda",
+                        "Ebs": {
+                            "VolumeType": "gp3",
+                            "Encrypted": true,
+                            "DeleteOnTermination": true
+                        }
+                    }
+                ],
+                "Tags": [
+                    {
+                        "Key": "Name",
+                        "Value": "polystudent-ec2-public-az1"
+                    },
+                    {
+                        "Key": "Project",
+                        "Value": "INF8102-TP4"
+                    },
+                    {
+                        "Key": "Matricules",
+                        "Value": "1562949-2560285"
+                    }
+                ]
+            }
+        },
+        "PublicEC2AZ2": {
+            "Type": "AWS::EC2::Instance",
+            "Properties": {
+                "ImageId": {
+                    "Ref": "LatestAmiId"
+                },
+                "InstanceType": "t3.micro",
+                "SubnetId": {
+                    "Ref": "PublicSubnet2"
+                },
+                "SecurityGroupIds": [
+                    {
+                        "Ref": "IngressSecurityGroup"
+                    }
+                ],
+                "KeyName": "INF8102-PreLab-EC2",
+                "IamInstanceProfile": "LabInstanceProfile",
+                "MetadataOptions": {
+                    "HttpTokens": "required",
+                    "HttpEndpoint": "enabled"
+                },
+                "BlockDeviceMappings": [
+                    {
+                        "DeviceName": "/dev/xvda",
+                        "Ebs": {
+                            "VolumeType": "gp3",
+                            "Encrypted": true,
+                            "DeleteOnTermination": true
+                        }
+                    }
+                ],
+                "Tags": [
+                    {
+                        "Key": "Name",
+                        "Value": "polystudent-ec2-public-az2"
+                    },
+                    {
+                        "Key": "Project",
+                        "Value": "INF8102-TP4"
+                    },
+                    {
+                        "Key": "Matricules",
+                        "Value": "1562949-2560285"
+                    }
+                ]
+            }
+        },
+        "PrivateEC2AZ1": {
+            "Type": "AWS::EC2::Instance",
+            "Properties": {
+                "ImageId": {
+                    "Ref": "LatestAmiId"
+                },
+                "InstanceType": "t3.micro",
+                "SubnetId": {
+                    "Ref": "PrivateSubnet1"
+                },
+                "SecurityGroupIds": [
+                    {
+                        "Ref": "IngressSecurityGroup"
+                    }
+                ],
+                "KeyName": "INF8102-PreLab-EC2",
+                "IamInstanceProfile": "LabInstanceProfile",
+                "MetadataOptions": {
+                    "HttpTokens": "required",
+                    "HttpEndpoint": "enabled"
+                },
+                "BlockDeviceMappings": [
+                    {
+                        "DeviceName": "/dev/xvda",
+                        "Ebs": {
+                            "VolumeType": "gp3",
+                            "Encrypted": true,
+                            "DeleteOnTermination": true
+                        }
+                    }
+                ],
+                "Tags": [
+                    {
+                        "Key": "Name",
+                        "Value": "polystudent-ec2-private-az1"
+                    },
+                    {
+                        "Key": "Project",
+                        "Value": "INF8102-TP4"
+                    },
+                    {
+                        "Key": "Matricules",
+                        "Value": "1562949-2560285"
+                    }
+                ]
+            }
+        },
+        "PrivateEC2AZ2": {
+            "Type": "AWS::EC2::Instance",
+            "Properties": {
+                "ImageId": {
+                    "Ref": "LatestAmiId"
+                },
+                "InstanceType": "t3.micro",
+                "SubnetId": {
+                    "Ref": "PrivateSubnet2"
+                },
+                "SecurityGroupIds": [
+                    {
+                        "Ref": "IngressSecurityGroup"
+                    }
+                ],
+                "KeyName": "INF8102-PreLab-EC2",
+                "IamInstanceProfile": "LabInstanceProfile",
+                "MetadataOptions": {
+                    "HttpTokens": "required",
+                    "HttpEndpoint": "enabled"
+                },
+                "BlockDeviceMappings": [
+                    {
+                        "DeviceName": "/dev/xvda",
+                        "Ebs": {
+                            "VolumeType": "gp3",
+                            "Encrypted": true,
+                            "DeleteOnTermination": true
+                        }
+                    }
+                ],
+                "Tags": [
+                    {
+                        "Key": "Name",
+                        "Value": "polystudent-ec2-private-az2"
+                    },
+                    {
+                        "Key": "Project",
+                        "Value": "INF8102-TP4"
+                    },
+                    {
+                        "Key": "Matricules",
+                        "Value": "1562949-2560285"
+                    }
+                ]
+            }
+        },
+        "PublicEC2AZ1Alarm": {
+            "Type": "AWS::CloudWatch::Alarm",
+            "Properties": {
+                "AlarmName": "polystudent-public-az1-ingress-packets-gt-1000pps",
+                "AlarmDescription": "Alarme si le trafic entrant depasse 1000 paquets par seconde",
+                "ComparisonOperator": "GreaterThanThreshold",
+                "Threshold": 1000,
+                "EvaluationPeriods": 1,
+                "DatapointsToAlarm": 1,
+                "TreatMissingData": "notBreaching",
+                "Metrics": [
+                    {
+                        "Id": "m1",
+                        "ReturnData": false,
+                        "MetricStat": {
+                            "Metric": {
+                                "Namespace": "AWS/EC2",
+                                "MetricName": "NetworkPacketsIn",
+                                "Dimensions": [
+                                    {
+                                        "Name": "InstanceId",
+                                        "Value": {
+                                            "Ref": "PublicEC2AZ1"
+                                        }
+                                    }
+                                ]
+                            },
+                            "Period": 300,
+                            "Stat": "Sum"
+                        }
+                    },
+                    {
+                        "Id": "pps",
+                        "Expression": "m1 / PERIOD(m1)",
+                        "Label": "NetworkPacketsIn packets/sec",
+                        "ReturnData": true
+                    }
+                ]
+            }
+        },
+        "PublicEC2AZ2Alarm": {
+            "Type": "AWS::CloudWatch::Alarm",
+            "Properties": {
+                "AlarmName": "polystudent-public-az2-ingress-packets-gt-1000pps",
+                "AlarmDescription": "Alarme si le trafic entrant depasse 1000 paquets par seconde",
+                "ComparisonOperator": "GreaterThanThreshold",
+                "Threshold": 1000,
+                "EvaluationPeriods": 1,
+                "DatapointsToAlarm": 1,
+                "TreatMissingData": "notBreaching",
+                "Metrics": [
+                    {
+                        "Id": "m1",
+                        "ReturnData": false,
+                        "MetricStat": {
+                            "Metric": {
+                                "Namespace": "AWS/EC2",
+                                "MetricName": "NetworkPacketsIn",
+                                "Dimensions": [
+                                    {
+                                        "Name": "InstanceId",
+                                        "Value": {
+                                            "Ref": "PublicEC2AZ2"
+                                        }
+                                    }
+                                ]
+                            },
+                            "Period": 300,
+                            "Stat": "Sum"
+                        }
+                    },
+                    {
+                        "Id": "pps",
+                        "Expression": "m1 / PERIOD(m1)",
+                        "Label": "NetworkPacketsIn packets/sec",
+                        "ReturnData": true
+                    }
+                ]
+            }
+        },
+        "PrivateEC2AZ1Alarm": {
+            "Type": "AWS::CloudWatch::Alarm",
+            "Properties": {
+                "AlarmName": "polystudent-private-az1-ingress-packets-gt-1000pps",
+                "AlarmDescription": "Alarme si le trafic entrant depasse 1000 paquets par seconde",
+                "ComparisonOperator": "GreaterThanThreshold",
+                "Threshold": 1000,
+                "EvaluationPeriods": 1,
+                "DatapointsToAlarm": 1,
+                "TreatMissingData": "notBreaching",
+                "Metrics": [
+                    {
+                        "Id": "m1",
+                        "ReturnData": false,
+                        "MetricStat": {
+                            "Metric": {
+                                "Namespace": "AWS/EC2",
+                                "MetricName": "NetworkPacketsIn",
+                                "Dimensions": [
+                                    {
+                                        "Name": "InstanceId",
+                                        "Value": {
+                                            "Ref": "PrivateEC2AZ1"
+                                        }
+                                    }
+                                ]
+                            },
+                            "Period": 300,
+                            "Stat": "Sum"
+                        }
+                    },
+                    {
+                        "Id": "pps",
+                        "Expression": "m1 / PERIOD(m1)",
+                        "Label": "NetworkPacketsIn packets/sec",
+                        "ReturnData": true
+                    }
+                ]
+            }
+        },
+        "PrivateEC2AZ2Alarm": {
+            "Type": "AWS::CloudWatch::Alarm",
+            "Properties": {
+                "AlarmName": "polystudent-private-az2-ingress-packets-gt-1000pps",
+                "AlarmDescription": "Alarme si le trafic entrant depasse 1000 paquets par seconde",
+                "ComparisonOperator": "GreaterThanThreshold",
+                "Threshold": 1000,
+                "EvaluationPeriods": 1,
+                "DatapointsToAlarm": 1,
+                "TreatMissingData": "notBreaching",
+                "Metrics": [
+                    {
+                        "Id": "m1",
+                        "ReturnData": false,
+                        "MetricStat": {
+                            "Metric": {
+                                "Namespace": "AWS/EC2",
+                                "MetricName": "NetworkPacketsIn",
+                                "Dimensions": [
+                                    {
+                                        "Name": "InstanceId",
+                                        "Value": {
+                                            "Ref": "PrivateEC2AZ2"
+                                        }
+                                    }
+                                ]
+                            },
+                            "Period": 300,
+                            "Stat": "Sum"
+                        }
+                    },
+                    {
+                        "Id": "pps",
+                        "Expression": "m1 / PERIOD(m1)",
+                        "Label": "NetworkPacketsIn packets/sec",
+                        "ReturnData": true
+                    }
+                ]
+            }
+        }
+    },
+    "Outputs": {
+        "VPCId": {
+            "Value": {
+                "Ref": "VPC"
+            }
+        },
+        "PublicSubnet1": {
+            "Value": {
+                "Ref": "PublicSubnet1"
+            }
+        },
+        "PublicSubnet2": {
+            "Value": {
+                "Ref": "PublicSubnet2"
+            }
+        },
+        "PrivateSubnet1": {
+            "Value": {
+                "Ref": "PrivateSubnet1"
+            }
+        },
+        "PrivateSubnet2": {
+            "Value": {
+                "Ref": "PrivateSubnet2"
+            }
+        },
+        "InternetGatewayId": {
+            "Value": {
+                "Ref": "InternetGateway"
+            }
+        },
+        "NatGateway1Id": {
+            "Value": {
+                "Ref": "NatGateway1"
+            }
+        },
+        "NatGateway2Id": {
+            "Value": {
+                "Ref": "NatGateway2"
+            }
+        },
+        "PublicRouteTableId": {
+            "Value": {
+                "Ref": "PublicRouteTable"
+            }
+        },
+        "PrivateRouteTable1Id": {
+            "Value": {
+                "Ref": "PrivateRouteTable1"
+            }
+        },
+        "PrivateRouteTable2Id": {
+            "Value": {
+                "Ref": "PrivateRouteTable2"
+            }
+        },
+        "SecurityGroupId": {
+            "Description": "Identifiant du Security Group TP4",
+            "Value": {
+                "Ref": "IngressSecurityGroup"
+            }
+        },
+        "VPCFlowLogId": {
+            "Description": "Identifiant du VPC Flow Log",
+            "Value": {
+                "Ref": "VPCFlowLog"
+            }
+        },
+        "PublicEC2AZ1Id": {
+            "Value": {
+                "Ref": "PublicEC2AZ1"
+            }
+        },
+        "PublicEC2AZ2Id": {
+            "Value": {
+                "Ref": "PublicEC2AZ2"
+            }
+        },
+        "PrivateEC2AZ1Id": {
+            "Value": {
+                "Ref": "PrivateEC2AZ1"
+            }
+        },
+        "PrivateEC2AZ2Id": {
+            "Value": {
+                "Ref": "PrivateEC2AZ2"
+            }
+        }
+    }
+}
