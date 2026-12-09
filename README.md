@@ -10,6 +10,7 @@ Membres : Claudia De Rojas Lanfranco, Sarah Al Taleb
 scripts/     Scripts Python (boto3, troposphere)
 templates/   Gabarits CloudFormation (JSON) générés par les scripts
 scans/       Rapport Trivy et extraction jq
+report/      Rapport final (PDF)
 ```
 
 Les captures d'écran du déploiement et de l'analyse sont intégrées au rapport final.
